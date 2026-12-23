@@ -15,6 +15,7 @@ import (
 	"github.com/efangly/smtrack-authentication/internal/adapters/driving/http/dto"
 	"github.com/efangly/smtrack-authentication/internal/core/domain"
 	"github.com/efangly/smtrack-authentication/internal/core/ports"
+	"github.com/efangly/smtrack-authentication/pkg/validator"
 	"github.com/gofiber/fiber/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -190,6 +191,29 @@ func TestHealthHandler_Check(t *testing.T) {
 }
 
 // ── Auth Handler Tests ─────────────────────────────────────────────
+
+func TestAuthHandler_Register_WithoutWardOrRole(t *testing.T) {
+	var got *domain.User
+	svc := &mockAuthService{
+		RegisterFn: func(_ context.Context, data *domain.User, _ *multipart.FileHeader) (*domain.User, error) {
+			got = data
+			return data, nil
+		},
+	}
+	app := fiber.New(fiber.Config{StructValidator: validator.Validator{}})
+	app.Post("/register", NewAuthHandler(svc).Register)
+
+	req := httptest.NewRequest(http.MethodPost, "/register",
+		jsonBody(t, map[string]string{"username": "bob", "password": "pass1234"}))
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := app.Test(req)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusCreated, resp.StatusCode)
+	require.NotNil(t, got)
+	assert.Equal(t, domain.DefaultGuestWardID, got.WardID)
+	assert.Equal(t, domain.RoleGuest, got.Role)
+}
 
 func TestAuthHandler_Login_Success(t *testing.T) {
 	svc := &mockAuthService{

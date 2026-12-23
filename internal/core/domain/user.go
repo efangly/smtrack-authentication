@@ -2,6 +2,10 @@ package domain
 
 import "time"
 
+// DefaultGuestWardID is the ward given to a self-registered user who did not
+// choose one. The row must already exist in the Wards table.
+const DefaultGuestWardID = "WID-GUEST"
+
 // User represents the user domain entity
 type User struct {
 	ID        string    `gorm:"column:id;type:varchar(100);primaryKey" json:"id"`

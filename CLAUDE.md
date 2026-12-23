@@ -73,7 +73,7 @@ method → handler → route in `router.go`.
 
 These were bugs once. Do not regress them.
 
-- `POST /auth/register` is **public**. It must go through `CreateUserRequest.ToPublicUser()`,
+- `POST /auth/register` is **public**. It must go through `RegisterRequest.ToPublicUser()`,
   which forces `role=GUEST` and ignores `id`/`status`/`createBy` from the body. Never use
   `ToUser()` there — that path is only for the authenticated, role-guarded `POST /auth/user`.
 - **Passwords are hashed in exactly two places:** `userService.Create` and

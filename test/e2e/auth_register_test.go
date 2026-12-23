@@ -52,6 +52,40 @@ func TestRegister_ForcesGuestAndIgnoresPrivilegedFields(t *testing.T) {
 	}
 }
 
+// TestRegister_WithoutWard_UsesDefaultGuestWard covers self-registration from
+// the login page and mobile app, which send neither wardId nor role. The target
+// database must contain the WID-GUEST ward.
+func TestRegister_WithoutWard_UsesDefaultGuestWard(t *testing.T) {
+	admin := adminToken(t)
+
+	resp, env := doJSON(t, http.MethodPost, "/register", map[string]any{
+		"username": e2eName("user"),
+		"password": "TestPass123",
+	}, "")
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("register: status %d, message %q", resp.StatusCode, env.Message)
+	}
+
+	var created struct {
+		ID     string `json:"id"`
+		WardID string `json:"wardId"`
+		Role   string `json:"role"`
+	}
+	if err := json.Unmarshal(env.Data, &created); err != nil {
+		t.Fatalf("decode created user: %v", err)
+	}
+	t.Cleanup(func() {
+		doJSON(t, http.MethodDelete, "/user/"+created.ID, nil, admin)
+	})
+
+	if created.WardID != "WID-GUEST" {
+		t.Errorf("wardId = %q, want WID-GUEST", created.WardID)
+	}
+	if created.Role != "GUEST" {
+		t.Errorf("role = %q, want GUEST", created.Role)
+	}
+}
+
 // TestRegister_DuplicateUsername_ReturnsDomainMessage checks that a plain
 // domain error (unique-constraint style rejection) is passed through
 // verbatim, not replaced by a generic 500 (serviceError only masks errors

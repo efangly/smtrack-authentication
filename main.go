@@ -7,7 +7,6 @@ import (
 	"syscall"
 
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/cors"
 	"gorm.io/gorm"
 
 	"github.com/efangly/smtrack-authentication/config"
@@ -65,17 +64,13 @@ func main() {
 	healthHandler := handlers.NewHealthHandler()
 
 	// Create Fiber app
-	app := fiber.New(fiber.Config{
-		AppName:      "auth-service",
-		ErrorHandler: middleware.ErrorHandler,
-		// Applies the DTO `validate` tags on every c.Bind().Body() call.
-		StructValidator: validator.Validator{},
-	})
+	app := fiber.New(newFiberConfig())
 
 	// Global middleware
 	app.Use(middleware.Recover())
 	app.Use(middleware.RequestLogger())
-	app.Use(cors.New())
+	// No CORS middleware: KrakenD sets the headers, and a second
+	// Access-Control-Allow-Origin makes browsers reject the response.
 
 	// Setup routes
 	router := httpAdapter.NewRouter(app, cfg, authHandler, userHandler, hospitalHandler, wardHandler, auditHandler, healthHandler)
@@ -103,6 +98,23 @@ func main() {
 		DisableStartupMessage: true,
 	}); err != nil {
 		logger.Fatal("Failed to start server", "error", err)
+	}
+}
+
+// newFiberConfig builds the server configuration.
+func newFiberConfig() fiber.Config {
+	return fiber.Config{
+		AppName:      "auth-service",
+		ErrorHandler: middleware.ErrorHandler,
+		// Applies the DTO `validate` tags on every c.Bind().Body() call.
+		StructValidator: validator.Validator{},
+		// Requests arrive through the ingress and KrakenD, so take the client
+		// address from X-Forwarded-For when the peer is inside the network.
+		// Otherwise the per-IP rate limit is shared by everyone behind a gateway.
+		TrustProxy:         true,
+		TrustProxyConfig:   fiber.TrustProxyConfig{Private: true, Loopback: true},
+		ProxyHeader:        fiber.HeaderXForwardedFor,
+		EnableIPValidation: true,
 	}
 }
 

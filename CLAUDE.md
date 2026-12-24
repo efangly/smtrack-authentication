@@ -88,8 +88,11 @@ These were bugs once. Do not regress them.
 - **Refresh rebuilds claims from the database** (`authService.RefreshTokens`), never by
   copying the old token's claims, so a demoted or deactivated user loses access at the next
   refresh instead of keeping it for the token's remaining lifetime.
-- CORS lives in `main.go` on purpose even though KrakenD also sets it; leave it unless
-  asked. Rate limiting on `/auth/login` and `/auth/register` is per-IP and in-process —
+- **No CORS middleware here.** KrakenD sets the headers; a duplicate
+  `Access-Control-Allow-Origin` makes browsers reject every response.
+- Rate limiting on `/auth/login` and `/auth/register` is per client IP, read from
+  `X-Forwarded-For` when the peer is on a private or loopback address (`newFiberConfig`
+  in `main.go`). This relies on the ingress overwriting that header. It is in-process —
   it resets on restart and is not shared across replicas.
 
 ## Testing

@@ -110,7 +110,7 @@ func newFiberConfig() fiber.Config {
 		StructValidator: validator.Validator{},
 		// Requests arrive through the ingress and KrakenD, so take the client
 		// address from X-Forwarded-For when the peer is inside the network.
-		// Otherwise the per-IP rate limit is shared by everyone behind a gateway.
+		// Otherwise request logs only show the gateway.
 		TrustProxy:         true,
 		TrustProxyConfig:   fiber.TrustProxyConfig{Private: true, Loopback: true},
 		ProxyHeader:        fiber.HeaderXForwardedFor,

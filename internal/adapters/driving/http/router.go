@@ -1,15 +1,11 @@
 package http
 
 import (
-	"time"
-
 	"github.com/efangly/smtrack-authentication/config"
-	"github.com/efangly/smtrack-authentication/internal/adapters/driving/http/dto"
 	"github.com/efangly/smtrack-authentication/internal/adapters/driving/http/handlers"
 	"github.com/efangly/smtrack-authentication/internal/adapters/driving/http/middleware"
 	"github.com/efangly/smtrack-authentication/internal/core/domain"
 	"github.com/gofiber/fiber/v3"
-	"github.com/gofiber/fiber/v3/middleware/limiter"
 )
 
 type Router struct {
@@ -48,18 +44,9 @@ func NewRouter(
 func (r *Router) Setup() {
 	auth := r.app.Group("/auth")
 
-	// Public routes (no auth required). Rate limited per IP so credentials
-	// cannot be brute forced and accounts cannot be mass-created.
-	publicLimiter := limiter.New(limiter.Config{
-		Max:        10,
-		Expiration: time.Minute,
-		LimitReached: func(c fiber.Ctx) error {
-			return c.Status(fiber.StatusTooManyRequests).
-				JSON(dto.FailResponse("Too many requests, please try again later"))
-		},
-	})
-	auth.Post("/register", publicLimiter, r.authHandler.Register)
-	auth.Post("/login", publicLimiter, r.authHandler.Login)
+	// Public routes (no auth required). Rate limiting is turned off for now.
+	auth.Post("/register", r.authHandler.Register)
+	auth.Post("/login", r.authHandler.Login)
 
 	// Refresh token route (requires refresh JWT)
 	auth.Post("/refresh", middleware.RefreshJWTAuth(r.cfg.JWTRefreshSecret), r.authHandler.RefreshToken)

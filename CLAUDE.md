@@ -90,10 +90,8 @@ These were bugs once. Do not regress them.
   refresh instead of keeping it for the token's remaining lifetime.
 - **No CORS middleware here.** KrakenD sets the headers; a duplicate
   `Access-Control-Allow-Origin` makes browsers reject every response.
-- Rate limiting on `/auth/login` and `/auth/register` is per client IP, read from
-  `X-Forwarded-For` when the peer is on a private or loopback address (`newFiberConfig`
-  in `main.go`). This relies on the ingress overwriting that header. It is in-process —
-  it resets on restart and is not shared across replicas.
+- Rate limiting on `/auth/login` and `/auth/register` is **turned off** for now, so
+  nothing in this service slows password guessing or bulk sign-ups.
 
 ## Testing
 

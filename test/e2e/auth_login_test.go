@@ -4,7 +4,6 @@ package e2e
 
 import (
 	"net/http"
-	"os"
 	"testing"
 )
 
@@ -51,38 +50,5 @@ func TestLogin_WrongPasswordAndUnknownUser_SameGenericMessage(t *testing.T) {
 	if envWrongPass.Message != envUnknownUser.Message {
 		t.Errorf("messages differ (%q vs %q); an attacker could use this to enumerate usernames",
 			envWrongPass.Message, envUnknownUser.Message)
-	}
-}
-
-// TestLogin_RateLimited exhausts the per-IP limiter (10/min) on /auth/login
-// and expects the 11th request within the window to be rejected with 429.
-// Run in its own test (not a subtest sharing state with others) because it
-// deliberately taints the limiter window for this process's IP; the suite
-// should treat it as the last login-related test to run.
-//
-// It is gated behind E2E_RUN_RATE_LIMIT=1 and skipped by default: every
-// other test in this suite calls loginAs, and this test's whole point is to
-// exhaust the per-IP login limiter, which would 429 all of them for the rest
-// of the window if it ran inline. Run it on its own:
-//
-//	E2E_RUN_RATE_LIMIT=1 go test -tags=e2e ./test/e2e/... -run TestLogin_RateLimited -v
-func TestLogin_RateLimited(t *testing.T) {
-	if os.Getenv("E2E_RUN_RATE_LIMIT") != "1" {
-		t.Skip("set E2E_RUN_RATE_LIMIT=1 to run this in isolation; it exhausts the login rate limit for the rest of the suite")
-	}
-
-	body := map[string]string{
-		"username": e2eName("rate-limit-probe"),
-		"password": "whatever-password",
-	}
-
-	var last *http.Response
-	for i := 0; i < 11; i++ {
-		resp, _ := doJSONUnthrottled(t, http.MethodPost, "/login", body, "")
-		last = resp
-	}
-
-	if last.StatusCode != http.StatusTooManyRequests {
-		t.Fatalf("11th request in the window: status = %d, want 429", last.StatusCode)
 	}
 }

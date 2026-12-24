@@ -11,7 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The rate limiter keys on c.IP(), which must be the client behind the gateway.
+// c.IP() must be the client behind the gateway, not the gateway itself.
 func TestNewFiberConfig_ClientIPFromForwardedHeader(t *testing.T) {
 	app := fiber.New(newFiberConfig())
 	app.Get("/ip", func(c fiber.Ctx) error { return c.SendString(c.IP()) })

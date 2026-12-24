@@ -34,6 +34,9 @@ func (r *wardRepository) FindAll(ctx context.Context, conditions map[string]any,
 		Order("\"wardSeq\" ASC")
 
 	if conditions != nil {
+		if id, ok := conditions["id"]; ok {
+			query = query.Where("\"id\" = ?", id)
+		}
 		if hosID, ok := conditions["hosId"]; ok {
 			query = query.Where("\"hosId\" = ?", hosID)
 		}

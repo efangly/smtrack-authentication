@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"github.com/efangly/smtrack-authentication/internal/adapters/driving/http/dto"
+	"github.com/efangly/smtrack-authentication/internal/core/domain"
 	"github.com/efangly/smtrack-authentication/internal/core/ports"
 	"github.com/gofiber/fiber/v3"
 )
@@ -54,9 +55,29 @@ func (h *HospitalHandler) FindAll(c fiber.Ctx) error {
 func (h *HospitalHandler) FindOne(c fiber.Ctx) error {
 	id := c.Params("id")
 
+	caller := getCaller(c)
+	if caller == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.FailResponse("Unauthorized"))
+	}
+
 	hospital, err := h.hospitalService.FindOne(c.Context(), id)
 	if err != nil {
 		return serviceError(c, fiber.StatusNotFound, err)
+	}
+
+	// A guest sees only the hospital of its own ward, and only that ward.
+	if caller.Role == string(domain.RoleGuest) {
+		own := *hospital
+		own.Wards = nil
+		for _, w := range hospital.Wards {
+			if w.ID == caller.WardID {
+				own.Wards = []domain.Ward{w}
+			}
+		}
+		if own.Wards == nil {
+			return c.Status(fiber.StatusForbidden).JSON(dto.FailResponse("You can only access your own hospital"))
+		}
+		hospital = &own
 	}
 
 	return c.Status(fiber.StatusOK).JSON(dto.SuccessResponse(hospital))

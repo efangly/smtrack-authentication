@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"github.com/efangly/smtrack-authentication/internal/adapters/driving/http/dto"
+	"github.com/efangly/smtrack-authentication/internal/core/domain"
 	"github.com/efangly/smtrack-authentication/internal/core/ports"
 	"github.com/gofiber/fiber/v3"
 )
@@ -52,6 +53,14 @@ func (h *WardHandler) FindAll(c fiber.Ctx) error {
 // FindOne handles getting a single ward
 func (h *WardHandler) FindOne(c fiber.Ctx) error {
 	id := c.Params("id")
+
+	caller := getCaller(c)
+	if caller == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.FailResponse("Unauthorized"))
+	}
+	if caller.Role == string(domain.RoleGuest) && caller.WardID != id {
+		return c.Status(fiber.StatusForbidden).JSON(dto.FailResponse("You can only access your own ward"))
+	}
 
 	ward, err := h.wardService.FindOne(c.Context(), id)
 	if err != nil {

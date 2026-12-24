@@ -172,6 +172,11 @@ func buildWardConditions(caller *ports.JwtPayload) (map[string]any, []map[string
 		key = "ward:HID-DEVELOPMENT"
 	case "SUPER":
 		key = "ward"
+	case "GUEST":
+		// Own ward only. The key must differ from the "ward:<id>" style keys
+		// used for hospital-wide listings.
+		conditions = map[string]any{"id": caller.WardID}
+		key = fmt.Sprintf("ward:list:%s", caller.WardID)
 	default:
 		key = "ward"
 	}

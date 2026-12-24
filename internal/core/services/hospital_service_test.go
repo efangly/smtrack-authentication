@@ -229,3 +229,16 @@ func TestBuildHospitalConditions(t *testing.T) {
 		})
 	}
 }
+
+func TestOnlyWard(t *testing.T) {
+	hospitals := []domain.Hospital{
+		{ID: "H1", Wards: []domain.Ward{{ID: "W1"}, {ID: "W2"}}},
+		{ID: "H2", Wards: []domain.Ward{{ID: "W3"}}},
+	}
+
+	got := onlyWard(hospitals, "W1")
+
+	assert.Len(t, got, 1)
+	assert.Equal(t, []domain.Ward{{ID: "W1"}}, got[0].Wards)
+	assert.Empty(t, onlyWard(hospitals, ""))
+}

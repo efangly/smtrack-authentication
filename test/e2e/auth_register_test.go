@@ -31,6 +31,7 @@ func TestRegister_ForcesGuestAndIgnoresPrivilegedFields(t *testing.T) {
 
 	var created struct {
 		ID     string `json:"id"`
+		WardID string `json:"wardId"`
 		Role   string `json:"role"`
 		Status bool   `json:"status"`
 	}
@@ -41,6 +42,9 @@ func TestRegister_ForcesGuestAndIgnoresPrivilegedFields(t *testing.T) {
 		doJSON(t, http.MethodDelete, "/user/"+created.ID, nil, admin)
 	})
 
+	if created.WardID != "WID-GUEST" {
+		t.Errorf("wardId = %q, want WID-GUEST (a client-supplied ward must be ignored)", created.WardID)
+	}
 	if created.ID == "attacker-chosen-id" {
 		t.Error("server accepted a client-supplied id on the public register route")
 	}

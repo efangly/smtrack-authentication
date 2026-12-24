@@ -74,7 +74,7 @@ method → handler → route in `router.go`.
 These were bugs once. Do not regress them.
 
 - `POST /auth/register` is **public**. It must go through `RegisterRequest.ToPublicUser()`,
-  which forces `role=GUEST` and ignores `id`/`status`/`createBy` from the body. Never use
+  which forces `role=GUEST` and `wardId=WID-GUEST` and ignores `id`/`status`/`createBy`. Never use
   `ToUser()` there — that path is only for the authenticated, role-guarded `POST /auth/user`.
 - **Passwords are hashed in exactly two places:** `userService.Create` and
   `userService.Update`. `authService.Register` passes the plain password straight through to
@@ -85,6 +85,9 @@ These were bugs once. Do not regress them.
   a non-admin-tier caller may only touch its own record, and `role`/`status`/`wardId` are
   stripped from its update. It may also delete its own account, but no other. Use `ports.JwtPayload.IsAdminTier()` for that test —
   admin tier is SUPER, SERVICE, ADMIN, LEGACY_ADMIN.
+- **GUEST may change only its own account and sees only its own ward** (ward and hospital reads).
+  Anyone can self-register, so check every new read route for this. Ward `PUT`/`DELETE`
+  are role-guarded.
 - **Refresh rebuilds claims from the database** (`authService.RefreshTokens`), never by
   copying the old token's claims, so a demoted or deactivated user loses access at the next
   refresh instead of keeping it for the token's remaining lifetime.

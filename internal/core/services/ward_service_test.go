@@ -237,3 +237,10 @@ func TestBuildWardConditions(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildWardConditions_GuestOwnWardOnly(t *testing.T) {
+	conds, _, key := buildWardConditions(&ports.JwtPayload{Role: "GUEST", WardID: "W1"})
+
+	assert.Equal(t, map[string]any{"id": "W1"}, conds)
+	assert.Equal(t, "ward:list:W1", key)
+}

@@ -83,6 +83,9 @@ func (s *hospitalService) FindAll(ctx context.Context, caller *ports.JwtPayload)
 	if err != nil {
 		return nil, err
 	}
+	if caller.Role == string(domain.RoleGuest) {
+		hospitals = onlyWard(hospitals, caller.WardID)
+	}
 
 	if len(hospitals) > 0 {
 		data, _ := json.Marshal(hospitals)
@@ -201,7 +204,11 @@ func buildHospitalConditions(caller *ports.JwtPayload) (map[string]any, []map[st
 		key = "hospital:HID-DEVELOPMENT"
 	case "SUPER":
 		key = "hospital"
-	case "USER", "LEGACY_USER", "GUEST":
+	case "GUEST":
+		// Separate from the USER key: the cached list holds only the own ward.
+		conditions = map[string]any{"wardId": caller.WardID}
+		key = fmt.Sprintf("hospital:guest:%s", caller.WardID)
+	case "USER", "LEGACY_USER":
 		// An empty wardId would filter on "" and, worse, make every ward-less
 		// caller share the cache key "hospital:".
 		if caller.WardID == "" {
@@ -215,4 +222,19 @@ func buildHospitalConditions(caller *ports.JwtPayload) (map[string]any, []map[st
 	}
 
 	return conditions, notConditions, key
+}
+
+// onlyWard keeps the hospitals that own wardID, listing no other ward.
+func onlyWard(hospitals []domain.Hospital, wardID string) []domain.Hospital {
+	result := []domain.Hospital{}
+	for _, h := range hospitals {
+		for _, w := range h.Wards {
+			if w.ID == wardID {
+				h.Wards = []domain.Ward{w}
+				result = append(result, h)
+				break
+			}
+		}
+	}
+	return result
 }

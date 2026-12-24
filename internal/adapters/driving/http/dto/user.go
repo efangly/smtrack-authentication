@@ -41,10 +41,9 @@ func (r *CreateUserRequest) ToUser() *domain.User {
 }
 
 // RegisterRequest represents the body of the public /auth/register endpoint.
-// It has no id, role, status or createBy field: an unauthenticated caller must
+// It has no id, wardId, role, status or createBy field: an unauthenticated caller must
 // not be able to choose them.
 type RegisterRequest struct {
-	WardID   string  `json:"wardId,omitempty" validate:"omitempty,max=100"`
 	Username string  `json:"username" validate:"required,max=40"`
 	Password string  `json:"password" validate:"required,min=4,max=20"`
 	Display  *string `json:"display,omitempty" validate:"omitempty,min=1,max=50"`
@@ -52,15 +51,11 @@ type RegisterRequest struct {
 	Comment  *string `json:"comment,omitempty" validate:"omitempty,max=255"`
 }
 
-// ToPublicUser converts the DTO to a domain User, forcing the guest role and
-// falling back to the default guest ward when none was sent.
+// ToPublicUser converts the DTO to a domain User, forcing the guest role and the
+// guest ward. A guest sees its ward's data, so the caller must not pick one.
 func (r *RegisterRequest) ToPublicUser() *domain.User {
-	wardID := r.WardID
-	if wardID == "" {
-		wardID = domain.DefaultGuestWardID
-	}
 	return &domain.User{
-		WardID:   wardID,
+		WardID:   domain.DefaultGuestWardID,
 		Username: r.Username,
 		Password: r.Password,
 		Role:     domain.RoleGuest,

@@ -523,7 +523,7 @@ func TestHospitalHandler_FindOne_Success(t *testing.T) {
 	}
 	app := fiber.New()
 	h := NewHospitalHandler(svc)
-	app.Get("/hospitals/:id", h.FindOne)
+	app.Get("/hospitals/:id", injectCaller(&ports.JwtPayload{ID: "S1", Role: "SUPER"}), h.FindOne)
 
 	req := httptest.NewRequest(http.MethodGet, "/hospitals/H1", nil)
 	resp, err := app.Test(req)
@@ -539,7 +539,7 @@ func TestHospitalHandler_FindOne_NotFound(t *testing.T) {
 	}
 	app := fiber.New()
 	h := NewHospitalHandler(svc)
-	app.Get("/hospitals/:id", h.FindOne)
+	app.Get("/hospitals/:id", injectCaller(&ports.JwtPayload{ID: "S1", Role: "SUPER"}), h.FindOne)
 
 	req := httptest.NewRequest(http.MethodGet, "/hospitals/NOPE", nil)
 	resp, err := app.Test(req)
@@ -656,7 +656,7 @@ func TestWardHandler_FindOne_Success(t *testing.T) {
 	}
 	app := fiber.New()
 	h := NewWardHandler(svc)
-	app.Get("/wards/:id", h.FindOne)
+	app.Get("/wards/:id", injectCaller(&ports.JwtPayload{ID: "S1", Role: "SUPER"}), h.FindOne)
 
 	req := httptest.NewRequest(http.MethodGet, "/wards/W1", nil)
 	resp, err := app.Test(req)
@@ -672,7 +672,7 @@ func TestWardHandler_FindOne_NotFound(t *testing.T) {
 	}
 	app := fiber.New()
 	h := NewWardHandler(svc)
-	app.Get("/wards/:id", h.FindOne)
+	app.Get("/wards/:id", injectCaller(&ports.JwtPayload{ID: "S1", Role: "SUPER"}), h.FindOne)
 
 	req := httptest.NewRequest(http.MethodGet, "/wards/NOPE", nil)
 	resp, err := app.Test(req)
@@ -905,5 +905,40 @@ func TestUserHandler_Remove_Ownership(t *testing.T) {
 				assert.Empty(t, removed)
 			}
 		})
+	}
+}
+
+func TestGuestIsLimitedToOwnWard(t *testing.T) {
+	guest := injectCaller(&ports.JwtPayload{ID: "G1", Role: "GUEST", WardID: "W1"})
+	wards := NewWardHandler(&mockWardService{
+		FindOneFn: func(_ context.Context, id string) (*domain.Ward, error) {
+			return &domain.Ward{ID: id}, nil
+		},
+	})
+	hospitals := NewHospitalHandler(&mockHospitalService{
+		FindOneFn: func(_ context.Context, id string) (*domain.Hospital, error) {
+			if id == "OTHER" {
+				return &domain.Hospital{ID: id, Wards: []domain.Ward{{ID: "W9"}}}, nil
+			}
+			return &domain.Hospital{ID: id, Wards: []domain.Ward{{ID: "W1"}, {ID: "W2"}}}, nil
+		},
+	})
+	app := fiber.New()
+	app.Get("/wards/:id", guest, wards.FindOne)
+	app.Get("/hospitals/:id", guest, hospitals.FindOne)
+
+	for path, want := range map[string]int{
+		"/wards/W1":        http.StatusOK,
+		"/wards/W2":        http.StatusForbidden,
+		"/hospitals/H1":    http.StatusOK,
+		"/hospitals/OTHER": http.StatusForbidden,
+	} {
+		resp, err := app.Test(httptest.NewRequest(http.MethodGet, path, nil))
+		require.NoError(t, err)
+		assert.Equal(t, want, resp.StatusCode, path)
+		if path == "/hospitals/H1" {
+			body, _ := io.ReadAll(resp.Body)
+			assert.NotContains(t, string(body), "W2", "other wards must be hidden")
+		}
 	}
 }

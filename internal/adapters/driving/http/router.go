@@ -101,8 +101,14 @@ func (r *Router) Setup() {
 	)
 	wardGroup.Get("/", r.wardHandler.FindAll)
 	wardGroup.Get("/:id", r.wardHandler.FindOne)
-	wardGroup.Put("/:id", r.wardHandler.Update)
-	wardGroup.Delete("/:id", r.wardHandler.Remove)
+	wardGroup.Put("/:id",
+		middleware.RolesGuard(domain.RoleSuper, domain.RoleService, domain.RoleAdmin, domain.RoleLegacyAdmin),
+		r.wardHandler.Update,
+	)
+	wardGroup.Delete("/:id",
+		middleware.RolesGuard(domain.RoleSuper, domain.RoleService),
+		r.wardHandler.Remove,
+	)
 
 	// Audit log routes (read-only, admin tier)
 	auditGroup := auth.Group("/audit", jwtAuth)

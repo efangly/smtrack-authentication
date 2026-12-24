@@ -135,7 +135,7 @@ func TestFailResponse(t *testing.T) {
 }
 
 func TestRegisterRequest_ToPublicUser_ForcesGuestRole(t *testing.T) {
-	req := &RegisterRequest{WardID: "W1", Username: "attacker", Password: "pass1234"}
+	req := &RegisterRequest{Username: "attacker", Password: "pass1234"}
 
 	user := req.ToPublicUser()
 
@@ -143,13 +143,7 @@ func TestRegisterRequest_ToPublicUser_ForcesGuestRole(t *testing.T) {
 	assert.Empty(t, user.ID, "id must be generated server side")
 	assert.Nil(t, user.CreateBy)
 	assert.True(t, user.Status)
-	assert.Equal(t, "W1", user.WardID)
-}
-
-func TestRegisterRequest_ToPublicUser_DefaultsGuestWard(t *testing.T) {
-	req := &RegisterRequest{Username: "bob", Password: "pass1234"}
-
-	assert.Equal(t, domain.DefaultGuestWardID, req.ToPublicUser().WardID)
+	assert.Equal(t, domain.DefaultGuestWardID, user.WardID)
 }
 
 func TestUpdateUserRequest_ToMap_HasNoPassword(t *testing.T) {

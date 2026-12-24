@@ -70,14 +70,11 @@ func (r *Router) Setup() {
 		middleware.RolesGuard(domain.RoleSuper, domain.RoleService, domain.RoleAdmin, domain.RoleLegacyAdmin),
 		r.userHandler.FindAll,
 	)
-	// FindOne and Update additionally enforce ownership inside the handler:
+	// FindOne, Update and Remove enforce ownership inside the handler:
 	// a non-admin caller may only touch its own record.
 	userGroup.Get("/:id", r.userHandler.FindOne)
 	userGroup.Put("/:id", r.userHandler.Update)
-	userGroup.Delete("/:id",
-		middleware.RolesGuard(domain.RoleSuper, domain.RoleService, domain.RoleAdmin, domain.RoleLegacyAdmin),
-		r.userHandler.Remove,
-	)
+	userGroup.Delete("/:id", r.userHandler.Remove)
 
 	// Hospital routes
 	hospitalGroup := auth.Group("/hospital", jwtAuth)

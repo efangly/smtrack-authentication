@@ -477,7 +477,7 @@ func TestUserHandler_Remove_Success(t *testing.T) {
 	}
 	app := fiber.New()
 	h := NewUserHandler(svc)
-	app.Delete("/users/:id", h.Remove)
+	app.Delete("/users/:id", injectCaller(&ports.JwtPayload{ID: "A1", Role: "ADMIN"}), h.Remove)
 
 	req := httptest.NewRequest(http.MethodDelete, "/users/U1", nil)
 	resp, err := app.Test(req)
@@ -873,4 +873,37 @@ func TestAuditHandler_FindAll_ServiceError(t *testing.T) {
 	resp, err := app.Test(req)
 	require.NoError(t, err)
 	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+}
+
+func TestUserHandler_Remove_Ownership(t *testing.T) {
+	cases := []struct {
+		name, role, target string
+		want               int
+	}{
+		{"guest deletes own account", "GUEST", "U1", http.StatusOK},
+		{"guest deletes another account", "GUEST", "U2", http.StatusForbidden},
+		{"admin deletes another account", "ADMIN", "U2", http.StatusOK},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			removed := ""
+			svc := &mockUserService{
+				RemoveFn: func(_ context.Context, id string, _ *ports.JwtPayload) (*domain.User, error) {
+					removed = id
+					return &domain.User{ID: id}, nil
+				},
+			}
+			app := fiber.New()
+			app.Delete("/user/:id", injectCaller(&ports.JwtPayload{ID: "U1", Role: tc.role}), NewUserHandler(svc).Remove)
+
+			resp, err := app.Test(httptest.NewRequest(http.MethodDelete, "/user/"+tc.target, nil))
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, resp.StatusCode)
+			if tc.want == http.StatusOK {
+				assert.Equal(t, tc.target, removed)
+			} else {
+				assert.Empty(t, removed)
+			}
+		})
+	}
 }

@@ -98,23 +98,28 @@ func TestUserOwnership_SelfUpdate_StripsPrivilegedFields(t *testing.T) {
 	}
 }
 
-// TestUserOwnership_Delete_RequiresAdminTier verifies DELETE is
-// RolesGuard-only now: even the account owner cannot delete themselves, and
-// an admin-tier caller can delete it.
-func TestUserOwnership_Delete_RequiresAdminTier(t *testing.T) {
+// TestUserOwnership_Delete_SelfOrAdminTier verifies that a non-admin caller
+// may delete its own account but nobody else's.
+func TestUserOwnership_Delete_SelfOrAdminTier(t *testing.T) {
 	admin := adminToken(t)
 	hosID := createHospital(t, admin)
 	wardID := createWard(t, admin, hosID)
 	user := createUser(t, admin, wardID)
+	other := createUser(t, admin, wardID)
 	login := loginAs(t, user.Username, user.Password)
 
-	selfDeleteResp, _ := doJSON(t, http.MethodDelete, "/user/"+user.ID, nil, login.Token)
-	if selfDeleteResp.StatusCode != http.StatusForbidden {
-		t.Errorf("self DELETE: status = %d, want 403 (delete is admin-tier only, no ownership exception)", selfDeleteResp.StatusCode)
+	otherResp, _ := doJSON(t, http.MethodDelete, "/user/"+other.ID, nil, login.Token)
+	if otherResp.StatusCode != http.StatusForbidden {
+		t.Errorf("DELETE of another account: status = %d, want 403", otherResp.StatusCode)
 	}
 
-	adminDeleteResp, adminDeleteEnv := doJSON(t, http.MethodDelete, "/user/"+user.ID, nil, admin)
-	if adminDeleteResp.StatusCode != http.StatusOK {
-		t.Fatalf("admin DELETE: status %d, message %q", adminDeleteResp.StatusCode, adminDeleteEnv.Message)
+	selfResp, selfEnv := doJSON(t, http.MethodDelete, "/user/"+user.ID, nil, login.Token)
+	if selfResp.StatusCode != http.StatusOK {
+		t.Errorf("self DELETE: status %d, message %q", selfResp.StatusCode, selfEnv.Message)
+	}
+
+	adminResp, adminEnv := doJSON(t, http.MethodDelete, "/user/"+other.ID, nil, admin)
+	if adminResp.StatusCode != http.StatusOK {
+		t.Fatalf("admin DELETE: status %d, message %q", adminResp.StatusCode, adminEnv.Message)
 	}
 }

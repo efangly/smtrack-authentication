@@ -83,7 +83,7 @@ These were bugs once. Do not regress them.
   deliberately has no password field — password changes go through `PATCH /auth/reset/:username`.
 - **`/auth/user/:id` routes are ownership-checked in the handler**, not just by role:
   a non-admin-tier caller may only touch its own record, and `role`/`status`/`wardId` are
-  stripped from its update. Use `ports.JwtPayload.IsAdminTier()` for that test —
+  stripped from its update. It may also delete its own account, but no other. Use `ports.JwtPayload.IsAdminTier()` for that test —
   admin tier is SUPER, SERVICE, ADMIN, LEGACY_ADMIN.
 - **Refresh rebuilds claims from the database** (`authService.RefreshTokens`), never by
   copying the old token's claims, so a demoted or deactivated user loses access at the next

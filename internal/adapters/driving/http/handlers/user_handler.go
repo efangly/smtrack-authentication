@@ -111,6 +111,13 @@ func (h *UserHandler) Update(c fiber.Ctx) error {
 func (h *UserHandler) Remove(c fiber.Ctx) error {
 	id := c.Params("id")
 	caller := getCaller(c)
+	if caller == nil {
+		return c.Status(fiber.StatusUnauthorized).JSON(dto.FailResponse("Unauthorized"))
+	}
+	// Anyone may delete their own account; only the admin tier may delete others.
+	if !caller.IsAdminTier() && caller.ID != id {
+		return c.Status(fiber.StatusForbidden).JSON(dto.FailResponse("You can only delete your own account"))
+	}
 
 	result, err := h.userService.Remove(c.Context(), id, caller)
 	if err != nil {
